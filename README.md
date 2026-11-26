@@ -14,18 +14,20 @@ Open the Swift package in Xcode, edit a SwiftUI view, and run it on **My Mac** t
 
 See your actual room and tap a light in the photo to turn it on or off. The photo updates to show how the room looks. It’s recognition over recall: the familiar layout helps you spot the right light without memorizing device names or button locations.
 
+Tapping individual lights or using your Ceiling / Lamps / All-Lights controls inside the room view is great when you are actively tuning mood or checking a specific room.
+
 ## Demo
 
-![HomeView demo showing individual and grouped light controls in Bedroom 1, Bedroom 2, and Bathroom 1](Demo/homeview-demo.webp)
+[![HomeView demo showing individual and grouped light controls in Bedroom 1, Bedroom 2, and Bathroom 1](Demo/homeview-demo.webp)](Demo/homeview-demo.webm)
 
-[Watch the MP4](Demo/homeview-demo.mp4) · [Download the HDR10 recording](Demo/homeview-demo-hdr.mp4)
+[Watch the full-resolution lossless recording](Demo/homeview-demo.webm) · [MP4 version](Demo/homeview-demo.mp4)
 
 ## What works today
 
 - SwiftUI dashboard with a clock, simulated thermostat, door lock, intercom, and Good Night scene.
 - Tap a room tile to switch all its lights. Hold for one second to open the room.
 - Tap a fixture in the room photo or use the group controls to switch several lights together.
-- Swipe left for Bedroom 2, Bathroom 1, Kitchen, and Living Room.
+- Swipe left for Bedroom 2 and Bathroom 1.
 
 ## Proposed
 
