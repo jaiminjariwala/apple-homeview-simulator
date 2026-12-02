@@ -18,9 +18,7 @@ Tapping individual lights or using your Ceiling / Lamps / All-Lights controls in
 
 ## Demo
 
-[![HomeView demo showing individual and grouped light controls in Bedroom 1, Bedroom 2, and Bathroom 1](Demo/homeview-demo.webp)](Demo/homeview-demo.webm)
-
-[Watch the full-resolution lossless recording](Demo/homeview-demo.webm) · [MP4 version](Demo/homeview-demo.mp4)
+[Watch the full-resolution lossless recording](Demo/homeview-demo.webm)
 
 ## What works today
 

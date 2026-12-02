@@ -5,3 +5,7 @@ DerivedData/
 xcuserdata/
 .DS_Store
 /HomeViewPreview.app/
+
+# Python-generated files
+__pycache__/
+*.py[cod]
