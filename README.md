@@ -18,7 +18,9 @@ Tapping individual lights or using your Ceiling / Lamps / All-Lights controls in
 
 ## Demo
 
-[Watch the full-resolution lossless recording](Demo/homeview-demo.webm)
+[![Play the HomeView demo: Bedroom 1, Bedroom 2, and Bathroom 1 lighting](Demo/homeview-poster.png)](https://res.cloudinary.com/deodbdaxc/video/upload/homeview-demo-safari-full-resolution_wm4nyy.mp4)
+
+[▶ Watch the full-resolution demo used on my website](https://res.cloudinary.com/deodbdaxc/video/upload/homeview-demo-safari-full-resolution_wm4nyy.mp4) · [Download the lossless original](Demo/homeview-demo.webm)
 
 ## What works today
 
