@@ -40,3 +40,7 @@ Open `Package.swift` in Xcode, select **HomeViewPreview** and **My Mac**, and pr
 ## Custom room tiles
 
 Long-press the Mac dashboard to edit room tiles, move or remove them, and add a room from the tray. Custom room setup supports photo import and local fixture detection, masking, and relighting on Apple silicon. Local processing requires macOS 26 or later and Python 3.13; model dependencies and weights are downloaded on first use.
+
+## iPhone companion
+
+The independent [iPhone companion](Apps/HomeViewCompanion/README.md) includes the room-photo dashboard, fixture marking and simulated light mapping, wallpaper settings, and native camera/Photos import. Open its Xcode project under `Apps/HomeViewCompanion`. The Mac app and iPhone companion currently store their room setups independently; live device sync is not connected.
