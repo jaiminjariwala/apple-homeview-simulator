@@ -2,26 +2,27 @@ import SwiftUI
 
 @main
 struct HomeViewPreviewApp: App {
-    private enum Screen { case dashboard, bedroom, bedroomTwo, bathroomOne, kitchen, livingRoom }
+    private enum Screen: Equatable {
+        case dashboard, bedroom, bedroomTwo, bathroomOne
+        case roomSetup(UUID)
+    }
 
     @State private var screen: Screen = .dashboard
     @State private var dashboardPage: Int? = 0
+    @StateObject private var layout = RoomDashboardLayout()
     @StateObject private var room = RoomLights()
     @StateObject private var bedroomTwo = RoomLights(count: PhotoRoomKind.bedroomTwo.fixtures.count)
     @StateObject private var bathroomOne = RoomLights(count: PhotoRoomKind.bathroomOne.fixtures.count, initiallyOn: false)
-    @StateObject private var kitchen = RoomLights(count: PhotoRoomKind.kitchen.fixtures.count)
-    @StateObject private var livingRoom = RoomLights(count: PhotoRoomKind.livingRoom.fixtures.count)
 
     var body: some Scene {
         WindowGroup {
             FixedHomeView {
                 ZStack {
-                    WidgetCanvas(room: room, bedroomTwo: bedroomTwo, bathroomOne: bathroomOne, kitchen: kitchen,
-                                 livingRoom: livingRoom,
+                    WidgetCanvas(layout: layout, room: room, bedroomTwo: bedroomTwo, bathroomOne: bathroomOne,
                                  page: $dashboardPage,
                                  openRoom: { screen = .bedroom }, openBedroomTwo: { screen = .bedroomTwo },
-                                 openBathroomOne: { screen = .bathroomOne }, openKitchen: { screen = .kitchen },
-                                 openLivingRoom: { screen = .livingRoom })
+                                 openBathroomOne: { screen = .bathroomOne },
+                                 openSetup: { screen = .roomSetup($0.id) })
                         .opacity(screen == .dashboard ? 1 : 0)
                         .allowsHitTesting(screen == .dashboard)
                         .accessibilityHidden(screen != .dashboard)
@@ -34,10 +35,11 @@ struct HomeViewPreviewApp: App {
                         PhotoRoom(kind: .bedroomTwo, room: bedroomTwo) { screen = .dashboard }
                     case .bathroomOne:
                         PhotoRoom(kind: .bathroomOne, room: bathroomOne) { screen = .dashboard }
-                    case .kitchen:
-                        PhotoRoom(kind: .kitchen, room: kitchen) { screen = .dashboard }
-                    case .livingRoom:
-                        PhotoRoom(kind: .livingRoom, room: livingRoom) { screen = .dashboard }
+                    case .roomSetup(let id):
+                        if let room = layout.rooms.first(where: { $0.id == id }) {
+                            RoomSetup(room: room) { screen = .dashboard }
+                                .background { DashboardWallpaper() }
+                        }
                     }
                 }
             }
@@ -52,9 +54,8 @@ struct HomeViewPreviewApp: App {
                 Button("Bedroom") { dashboardPage = 0; screen = .bedroom }.keyboardShortcut("5")
                 Button("Bedroom 2") { dashboardPage = 1; screen = .bedroomTwo }.keyboardShortcut("6")
                 Button("Bathroom 1") { dashboardPage = 1; screen = .bathroomOne }.keyboardShortcut("7")
-                Button("Kitchen") { dashboardPage = 1; screen = .kitchen }.keyboardShortcut("8")
-                Button("Living Room") { dashboardPage = 1; screen = .livingRoom }.keyboardShortcut("9")
                 Button("Dashboard") { screen = .dashboard }.keyboardShortcut("1")
+
             }
         }
     }

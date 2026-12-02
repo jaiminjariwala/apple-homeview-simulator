@@ -36,3 +36,7 @@ Tapping individual lights or using your Ceiling / Lamps / All-Lights controls in
 ## Run locally
 
 Open `Package.swift` in Xcode, select **HomeViewPreview** and **My Mac**, and press **⌘R**. Requires macOS 15 or later and a Swift 6 toolchain.
+
+## Custom room tiles
+
+Long-press the Mac dashboard to edit room tiles, move or remove them, and add a room from the tray. Custom room setup supports photo import and local fixture detection, masking, and relighting on Apple silicon. Local processing requires macOS 26 or later and Python 3.13; model dependencies and weights are downloaded on first use.

@@ -3,20 +3,35 @@ import SwiftUI
 enum CanvasWidget: String, CaseIterable, Identifiable {
     case thermostat = "Thermostat", clock = "Analog Clock", night = "Good Night"
     case intercom = "Intercom", door = "Door Lock", bedroom = "Bedroom Lights"
-    case bedroomTwo = "Bedroom 2", bathroomOne = "Bathroom 1", kitchen = "Kitchen", livingRoom = "Living Room"
+    case bedroomTwo = "Bedroom 2", bathroomOne = "Bathroom 1"
 
     var page: Int {
         switch self {
-        case .bedroomTwo, .bathroomOne, .kitchen, .livingRoom: 1
+        case .bedroomTwo, .bathroomOne: 1
         default: 0
         }
+    }
+
+    var isRoom: Bool {
+        switch self {
+        case .bedroom, .bedroomTwo, .bathroomOne: true
+        default: false
+        }
+    }
+
+    static let tileSide: CGFloat = 167
+    static let edgeInset = RoomDashboardLayout.center(of: 0).x - tileSide / 2
+
+    static func cornerRadius(_ horizontalInset: CGFloat, _ verticalInset: CGFloat) -> CGFloat {
+        // Keep the glass rim concentric with the display aperture.
+        max(32, 77 - max(horizontalInset, verticalInset))
     }
 
     var id: Self { self }
     var size: CGSize {
         switch self {
         case .thermostat: CGSize(width: 344, height: 344)
-        default: CGSize(width: 167, height: 167)
+        default: CGSize(width: Self.tileSide, height: Self.tileSide)
         }
     }
     var center: CGPoint {
@@ -29,8 +44,18 @@ enum CanvasWidget: String, CaseIterable, Identifiable {
         case .bedroom: CGPoint(x: 449, y: 449)
         case .bedroomTwo: CGPoint(x: 95, y: 95)
         case .bathroomOne: CGPoint(x: 272, y: 95)
-        case .kitchen: CGPoint(x: 449, y: 95)
-        case .livingRoom: CGPoint(x: 95, y: 272)
+        }
+    }
+}
+
+struct DashboardWallpaper: View {
+    private static let image = Bundle.module.url(forResource: "FamilyWallpaper", withExtension: "png", subdirectory: "Resources")
+        .flatMap(NSImage.init(contentsOf:))
+
+    var body: some View {
+        if let image = Self.image {
+            Image(nsImage: image).resizable().scaledToFill().frame(width: 544, height: 544)
+                .clipped().accessibilityHidden(true)
         }
     }
 }
@@ -40,29 +65,31 @@ struct WidgetCanvas: View {
     @State private var doorLocked = true
     @State private var intercomActive = false
 
+    @State private var isEditing = false
+    @State private var showsTray = false
+    @State private var trayScrollOffset: CGFloat = 0
+    @FocusState private var renamingRoom: UUID?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @ObservedObject var layout: RoomDashboardLayout
     @ObservedObject var room: RoomLights
     @ObservedObject var bedroomTwo: RoomLights
     @ObservedObject var bathroomOne: RoomLights
-    @ObservedObject var kitchen: RoomLights
-    @ObservedObject var livingRoom: RoomLights
     @Binding var page: Int?
     let openRoom: () -> Void
     let openBedroomTwo: () -> Void
     let openBathroomOne: () -> Void
-    let openKitchen: () -> Void
-    let openLivingRoom: () -> Void
-    private static let wallpaper = Bundle.module.url(forResource: "FamilyWallpaper", withExtension: "png", subdirectory: "Resources").flatMap(NSImage.init(contentsOf:))
+    let openSetup: (RoomTile) -> Void
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            if let wallpaper = Self.wallpaper {
-                Image(nsImage: wallpaper).resizable().scaledToFill().frame(width: 544,height: 544).clipped().accessibilityHidden(true)
-            }
+            DashboardWallpaper()
             Color.black.opacity(0.12).allowsHitTesting(false)
             ScrollView(.horizontal) {
                 HStack(spacing: 0) {
-                    dashboardPage(0).id(0)
-                    dashboardPage(1).id(1)
+                    ForEach(0..<layout.pageCount, id: \.self) { index in
+                        dashboardPage(index).id(index)
+                    }
                 }
                 .scrollTargetLayout()
             }
@@ -73,27 +100,234 @@ struct WidgetCanvas: View {
                 DragGesture(minimumDistance: 28).onEnded { gesture in
                     let delta = gesture.translation
                     guard abs(delta.width) > 1.5 * abs(delta.height) else { return }
-                    goToPage(delta.width < 0 ? 1 : 0)
+                    let target = (page ?? 0) + (delta.width < 0 ? 1 : -1)
+                    goToPage(min(layout.pageCount - 1, max(0, target)))
                 }
             )
-            HStack(spacing: 2) {
-                pageButton(0)
-                pageButton(1)
+            if !showsTray {
+                HStack(spacing: 2) {
+                    ForEach(0..<layout.pageCount, id: \.self) { pageButton($0) }
+                }
+                .position(x: 272, y: 537)
             }
-            .position(x: 272, y: 537)
+            gallery
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .allowsHitTesting(showsTray)
+                .accessibilityHidden(!showsTray)
+                .zIndex(1)
+
+            if isEditing {
+                editorControl("plus", "Add room tile") {
+                    renamingRoom = nil
+                    withAnimation(editorAnimation) { showsTray.toggle() }
+                }
+                .position(x: 54, y: 47)
+                .zIndex(2)
+
+                editorControl("checkmark", "Done editing") { finishEditing() }
+                    .keyboardShortcut(.cancelAction)
+                    .position(x: 490, y: 47)
+                    .zIndex(2)
+            }
         }
         .frame(width: 544, height: 544)
+        .foregroundStyle(.white)
+        .onChange(of: layout.pageCount) { _, count in
+            if let page, page >= count { goToPage(count - 1) }
+        }
     }
+
+    private var editorAnimation: Animation? { reduceMotion ? nil : .easeInOut(duration: 0.22) }
 
     private func dashboardPage(_ index: Int) -> some View {
         ZStack(alignment: .topLeading) {
-            ForEach(CanvasWidget.allCases.filter { $0.page == index }) { kind in
-                widget(kind)
-                    .frame(width: kind.size.width, height: kind.size.height)
-                    .position(kind.center)
+            Color.clear
+                .contentShape(Rectangle())
+                .onLongPressGesture(minimumDuration: 1) { isEditing = true }
+
+            ForEach(CanvasWidget.allCases.filter { $0.page == index && layout.isVisible($0) }) { kind in
+                builtInTile(kind).position(kind.center)
+            }
+            ForEach(layout.rooms.filter { $0.page == index }) { room in
+                customTile(room).position(room.center)
             }
         }
         .frame(width: 544, height: 544)
+        .dropDestination(for: String.self) { items, point in
+            guard isEditing, showsTray, let value = items.first,
+                  let template = RoomTemplate(rawValue: value) else { return false }
+            let room = layout.add(template, on: index, near: point)
+            withAnimation(editorAnimation) { showsTray = false }
+            goToPage(room.page)
+            return true
+        }
+    }
+
+    @ViewBuilder private func builtInTile(_ kind: CanvasWidget) -> some View {
+        let tile = widget(kind).frame(width: kind.size.width, height: kind.size.height)
+        if isEditing {
+            editableTile(name: kind.rawValue, size: kind.size, center: kind.center, remove: { layout.remove(kind) }) {
+                tile.allowsHitTesting(false).accessibilityHidden(true)
+            }
+        } else if kind.isRoom {
+            tile
+        } else {
+            tile.simultaneousGesture(LongPressGesture(minimumDuration: 1).onEnded { _ in isEditing = true })
+        }
+    }
+
+    @ViewBuilder private func customTile(_ room: RoomTile) -> some View {
+        let side = CanvasWidget.tileSide
+        let size = CGSize(width: side, height: side)
+        let shape = tileShape(at: room.center, size: size)
+        if isEditing {
+            editableTile(name: room.displayName, size: size, center: room.center, remove: { layout.remove(room) }) {
+                VStack(spacing: 0) {
+                    Image(systemName: room.symbol).font(.system(size: 44, weight: .medium))
+                        .frame(maxHeight: .infinity)
+                    TextField("Room name", text: Binding(
+                        get: { room.name },
+                        set: { layout.rename(room, to: $0) }
+                    ))
+                    .font(.system(size: 17, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .textFieldStyle(.plain)
+                    .focusEffectDisabled()
+                    .tint(.white)
+                    .focused($renamingRoom, equals: room.id)
+                    .onSubmit { renamingRoom = nil }
+                    .accessibilityLabel("Room name")
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 24)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background {
+                    Color.clear.modifier(DashboardGlass(shape: shape)).allowsHitTesting(false)
+                }
+                .environment(\.colorScheme, .dark)
+            }
+        } else {
+            face(shape, room.symbol, room.displayName, "")
+                .frame(width: size.width, height: size.height)
+                .onLongPressGesture(minimumDuration: 1) { openSetup(room) }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(room.displayName)
+                .accessibilityAction(named: Text("Open room")) { openSetup(room) }
+        }
+    }
+
+    private func editableTile<Content: View>(name: String, size: CGSize, center: CGPoint,
+                                             remove: @escaping () -> Void,
+                                             @ViewBuilder content: () -> Content) -> some View {
+        let motion: CGFloat = reduceMotion ? 0 : 1
+        return ZStack(alignment: .topLeading) {
+            content()
+            Button(action: remove) {
+                Image(systemName: "minus")
+                    .font(.system(size: 12, weight: .bold))
+                    .frame(width: 25, height: 25)
+                    .background(.regularMaterial, in: Circle())
+                    .frame(width: 34, height: 34)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Remove \(name)")
+            .padding(.leading, 10)
+            .padding(.top, center.y - size.height / 2 < 18 && center.x - size.width / 2 < 18 ? 52 : 8)
+        }
+        .frame(width: size.width, height: size.height)
+        .keyframeAnimator(initialValue: CGPoint(x: -1, y: 0), repeating: true) { view, point in
+            view.offset(x: point.x * motion, y: point.y * motion)
+        } keyframes: { _ in
+            KeyframeTrack(\.x) {
+                CubicKeyframe(0, duration: 0.075)
+                CubicKeyframe(1, duration: 0.075)
+                CubicKeyframe(0, duration: 0.075)
+                CubicKeyframe(-1, duration: 0.075)
+            }
+            KeyframeTrack(\.y) {
+                CubicKeyframe(-1.35, duration: 0.075)
+                CubicKeyframe(0, duration: 0.075)
+                CubicKeyframe(-1.35, duration: 0.075)
+                CubicKeyframe(0, duration: 0.075)
+            }
+        }
+    }
+
+    private var gallery: some View {
+        let side = CanvasWidget.tileSide - 2
+        let gap: CGFloat = 12
+        let contentWidth = side * 3 + gap * 2
+        let horizontalPadding = (544 - contentWidth) / 2
+        let bottomPadding = CanvasWidget.edgeInset
+        // The display aperture clips the tray at the lower corners.
+        let trayShape = UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24,
+                                               style: .continuous)
+        let outerCardRadius = CanvasWidget.cornerRadius(horizontalPadding, bottomPadding)
+        let trayColor = Color(red: 37.0 / 255, green: 36.0 / 255, blue: 35.0 / 255)
+        return ScrollView(.horizontal) {
+            HStack(spacing: gap) {
+                ForEach(Array(RoomTemplate.galleryCases.enumerated()), id: \.element) { index, template in
+                    let leadingGap = CGFloat(index) * (side + gap) - trayScrollOffset
+                    let trailingGap = contentWidth - leadingGap - side
+                    let cardShape = UnevenRoundedRectangle(
+                        topLeadingRadius: 23,
+                        bottomLeadingRadius: max(23, outerCardRadius - max(0, leadingGap)),
+                        bottomTrailingRadius: max(23, outerCardRadius - max(0, trailingGap)),
+                        topTrailingRadius: 23,
+                        style: .continuous
+                    )
+                    face(cardShape, template.symbol, template.rawValue, "")
+                        .frame(width: side, height: side)
+                        .draggable(template.rawValue)
+                        .accessibilityLabel(template.rawValue)
+                        .accessibilityAction(named: Text("Add \(template.rawValue)")) {
+                            let room = layout.add(template, on: page ?? 0, near: CGPoint(x: 272, y: 272))
+                            withAnimation(editorAnimation) { showsTray = false }
+                            goToPage(room.page)
+                        }
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollIndicators(.hidden)
+        .scrollTargetBehavior(.viewAligned)
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            geometry.contentOffset.x + geometry.contentInsets.leading
+        } action: { _, offset in
+            trayScrollOffset = offset
+        }
+        .onAppear { trayScrollOffset = 0 }
+        .frame(width: contentWidth, height: side)
+        .clipped()
+        .padding(.horizontal, horizontalPadding)
+        .padding(.top, horizontalPadding)
+        .padding(.bottom, bottomPadding)
+        .background(trayColor, in: trayShape)
+        .clipShape(trayShape)
+        .frame(width: 544)
+        .offset(y: showsTray ? 0 : side + horizontalPadding + bottomPadding)
+    }
+
+    private func editorControl(_ icon: String, _ name: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 17, weight: .semibold))
+                .frame(width: 42, height: 42)
+                .modifier(RoomGlass())
+                .contentShape(.interaction, Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .help(name)
+    }
+
+    private func finishEditing() {
+        renamingRoom = nil
+        withAnimation(editorAnimation) {
+            showsTray = false
+            isEditing = false
+        }
     }
 
     private func roomLightTile(_ shape: UnevenRoundedRectangle, icon: String, title: String, detail: String,
@@ -132,23 +366,23 @@ struct WidgetCanvas: View {
                 .contentShape(.interaction, Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Dashboard page \(index + 1) of 2")
+        .accessibilityLabel("Dashboard page \(index + 1) of \(layout.pageCount)")
         .accessibilityAddTraits((page ?? 0) == index ? .isSelected : [])
     }
 
-    @ViewBuilder private func widget(_ kind: CanvasWidget) -> some View {
-        let center = kind.center
-        let half = CGSize(width: kind.size.width / 2, height: kind.size.height / 2)
-        // Keep the glass rim concentric with the display aperture.
-        let radius = { (horizontalInset: CGFloat, verticalInset: CGFloat) in
-            max(32, 77 - max(horizontalInset, verticalInset))
-        }
+    private func tileShape(at center: CGPoint, size: CGSize) -> UnevenRoundedRectangle {
+        let half = CGSize(width: size.width / 2, height: size.height / 2)
+        let radius = CanvasWidget.cornerRadius
         let left = center.x - half.width, right = 544 - center.x - half.width
         let top = center.y - half.height, bottom = 544 - center.y - half.height
-        let shape = UnevenRoundedRectangle(topLeadingRadius: radius(left, top),
+        return UnevenRoundedRectangle(topLeadingRadius: radius(left, top),
                                            bottomLeadingRadius: radius(left, bottom),
                                            bottomTrailingRadius: radius(right, bottom),
                                            topTrailingRadius: radius(right, top), style: .continuous)
+    }
+
+    @ViewBuilder private func widget(_ kind: CanvasWidget) -> some View {
+        let shape = tileShape(at: kind.center, size: kind.size)
         switch kind {
         case .clock:
             AnalogDial().modifier(DashboardGlass(shape: Circle()))
@@ -173,12 +407,6 @@ struct WidgetCanvas: View {
         case .bathroomOne:
             roomLightTile(shape, icon: "lightbulb.2", title: kind.rawValue, detail: "Lights",
                           roomName: kind.rawValue, lights: bathroomOne, open: openBathroomOne)
-        case .kitchen:
-            roomLightTile(shape, icon: "lamp.ceiling", title: kind.rawValue, detail: "Lights",
-                          roomName: kind.rawValue, lights: kitchen, open: openKitchen)
-        case .livingRoom:
-            roomLightTile(shape, icon: "lamp.table", title: kind.rawValue, detail: "Lights",
-                          roomName: kind.rawValue, lights: livingRoom, open: openLivingRoom)
         case .night:
             Button {
                 room.lights = Array(repeating: false, count: room.lights.count)
@@ -199,7 +427,9 @@ struct WidgetCanvas: View {
     private func tileLabel(_ title: String, _ detail: String) -> some View {
         VStack(spacing: 3) {
             Text(title).font(.system(size: 17, weight: .semibold))
-            Text(detail).font(.system(size: 16)).foregroundStyle(.white.opacity(0.85))
+            if !detail.isEmpty {
+                Text(detail).font(.system(size: 16)).foregroundStyle(.white.opacity(0.85))
+            }
         }
     }
 
@@ -219,7 +449,7 @@ struct WidgetCanvas: View {
     }
 }
 
-private struct DashboardGlass<S: Shape>: ViewModifier {
+struct DashboardGlass<S: Shape>: ViewModifier {
     let shape: S
 
     @ViewBuilder func body(content: Content) -> some View {

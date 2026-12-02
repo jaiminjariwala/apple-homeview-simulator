@@ -3,14 +3,12 @@ import CoreImage
 import SwiftUI
 
 enum PhotoRoomKind {
-    case bedroomTwo, bathroomOne, kitchen, livingRoom
+    case bedroomTwo, bathroomOne
 
     var name: String {
         switch self {
         case .bedroomTwo: "Bedroom 2"
         case .bathroomOne: "Bathroom 1"
-        case .kitchen: "Kitchen"
-        case .livingRoom: "Living Room"
         }
     }
 
@@ -18,8 +16,6 @@ enum PhotoRoomKind {
         switch self {
         case .bedroomTwo: "BedroomTwo"
         case .bathroomOne: "BathroomOne"
-        case .kitchen: "Kitchen"
-        case .livingRoom: "LivingRoom"
         }
     }
     var visibleWidth: CGFloat { self == .bedroomTwo ? 0.80 : 1 }
@@ -28,8 +24,6 @@ enum PhotoRoomKind {
         switch self {
         case .bedroomTwo: [.init("Ceiling", 0..<1), .init("Lamps", 1..<4)]
         case .bathroomOne: [.init("Ceiling", 0..<1), .init("Vanity", 1..<3)]
-        case .kitchen: [.init("Pendants", 0..<2), .init("Recessed", 2..<3), .init("Lamp", 3..<4)]
-        case .livingRoom: [.init("Sconce", 0..<1), .init("Lamps", 1..<3), .init("Recessed", 3..<4)]
         }
     }
 
@@ -41,12 +35,6 @@ enum PhotoRoomKind {
         case .bathroomOne:
             [("Ceiling light", 0.352, 0.089), ("Left vanity sconce", 0.682, 0.336),
              ("Right vanity sconce", 0.945, 0.243)]
-        case .kitchen:
-            [("Left pendant", 0.204, 0.273), ("Right pendant", 0.369, 0.232),
-             ("Recessed lights", 0.775, 0.027), ("Counter lamp", 0.359, 0.458)]
-        case .livingRoom:
-            [("Wall sconce", 0.428, 0.267), ("Reading lamp", 0.531, 0.365),
-             ("Table lamp", 0.905, 0.446), ("Recessed lights", 0.852, 0.062)]
         }
     }
 }
@@ -114,15 +102,11 @@ struct PhotoRoom: View {
 private final class PhotoRoomImages {
     private static let bedroomTwo = PhotoRoomImages(kind: .bedroomTwo)
     private static let bathroomOne = PhotoRoomImages(kind: .bathroomOne)
-    private static let kitchen = PhotoRoomImages(kind: .kitchen)
-    private static let livingRoom = PhotoRoomImages(kind: .livingRoom)
 
     static func images(for kind: PhotoRoomKind) -> PhotoRoomImages? {
         switch kind {
         case .bedroomTwo: bedroomTwo
         case .bathroomOne: bathroomOne
-        case .kitchen: kitchen
-        case .livingRoom: livingRoom
         }
     }
 
@@ -170,9 +154,6 @@ private final class PhotoRoomImages {
             // The source photo was taken with the electrical lights off.
             if enabled.isEmpty { return offPhoto }
             (indices, foreground, background) = (enabled, on, off)
-        case .kitchen, .livingRoom:
-            if enabled.count == lights.count { return onPhoto }
-            (indices, foreground, background) = (lights.indices.filter { !lights[$0] }, off, on)
         }
 
         let mask = indices.dropFirst().reduce(masks[indices[0]]) { sum, index in
@@ -215,24 +196,10 @@ private final class PhotoRoomImages {
             [.init(0.682, 0.336, 0.055, 0.112, 1.45), .init(0.759, 0.337, 0.022, 0.042, 1.10)],
             [.init(0.947, 0.243, 0.092, 0.144, 1.48)]
         ]
-        let kitchenAreas: [[Spill]] = [
-            [.init(0.204, 0.263, 0.057, 0.059, 1.63)],
-            [.init(0.369, 0.222, 0.070, 0.069, 1.63)],
-            [.init(0.246, 0.117, 0.050, 0.039, 1.5), .init(0.775, 0.027, 0.062, 0.031, 1.5)],
-            [.init(0.359, 0.455, 0.087, 0.048, 1.60)]
-        ]
-        let livingRoomAreas: [[Spill]] = [
-            [.init(0.428, 0.276, 0.056, 0.069, 1.62)],
-            [.init(0.531, 0.365, 0.047, 0.052, 1.59)],
-            [.init(0.905, 0.445, 0.081, 0.089, 1.59)],
-            [.init(0.531, 0.084, 0.055, 0.044, 1.54), .init(0.852, 0.062, 0.062, 0.042, 1.54)]
-        ]
         let localAreas: [[Spill]]
         switch kind {
         case .bedroomTwo: localAreas = []
         case .bathroomOne: localAreas = bathroomAreas
-        case .kitchen: localAreas = kitchenAreas
-        case .livingRoom: localAreas = livingRoomAreas
         }
         func lobe(_ offset: Double, radius: Double) -> Double {
             let t = offset / radius
@@ -258,7 +225,7 @@ private final class PhotoRoomImages {
                     for index in channels.indices {
                         channels[index][pixel] = Float(weights[index] / total)
                     }
-                case .bathroomOne, .kitchen, .livingRoom:
+                case .bathroomOne:
                     for (index, areas) in localAreas.enumerated() {
                         let weight = areas.reduce(0.0) { sum, area in
                             sum + area.gain * lobe(x - area.x, radius: 2 * area.width)
